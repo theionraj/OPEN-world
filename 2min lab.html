@@ -1,0 +1,1896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Three-Level Ruby Laser Simulation — BTech Engineering Physics</title>
+  <style>
+    :root {
+      --bg-dark: #060913;
+      --panel-bg: rgba(13, 19, 36, 0.9);
+      --panel-border: rgba(94, 134, 214, 0.28);
+      --accent-cyan: #38bdf8;
+      --accent-ruby: #ff2a55;
+      --accent-gold: #fbbf24;
+      --accent-green: #34d399;
+      --text-main: #e2e8f0;
+      --text-muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      background: radial-gradient(circle at 20% 20%, #0f172a 0%, #050811 70%);
+      color: var(--text-main);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: rgba(8, 12, 24, 0.95);
+      border-bottom: 1px solid var(--panel-border);
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent-ruby);
+      box-shadow: 0 0 12px var(--accent-ruby);
+    }
+
+    .brand h1 {
+      font-size: 0.98rem;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .brand small {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    button {
+      background: rgba(30, 41, 59, 0.85);
+      color: var(--text-main);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    button:hover {
+      background: rgba(51, 65, 85, 0.95);
+      border-color: var(--accent-cyan);
+    }
+
+    button.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--accent-cyan);
+      color: #e0f2fe;
+    }
+
+    button.ruby-btn {
+      background: rgba(255, 42, 85, 0.22);
+      border-color: rgba(255, 42, 85, 0.65);
+      color: #ffe4e6;
+    }
+
+    button.ruby-btn:hover {
+      background: rgba(255, 42, 85, 0.38);
+    }
+
+    /* Main Workspace */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 410px;
+      min-height: 0;
+      position: relative;
+    }
+
+    /* 3D Viewport */
+    #viewport-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #0e1629 0%, #04070f 100%);
+    }
+
+    #webgl-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    #labels-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .label-3d {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: rgba(7, 11, 22, 0.86);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #f8fafc;
+      font-size: 0.69rem;
+      padding: 3px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+      backdrop-filter: blur(4px);
+    }
+
+    .label-3d::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 100%;
+      transform: translateX(-50%);
+      border: 4px solid transparent;
+      border-top-color: rgba(56, 189, 248, 0.55);
+    }
+
+    .viewport-hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .viewport-hint {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      background: rgba(8, 12, 24, 0.78);
+      padding: 5px 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(148,163,184,0.2);
+      pointer-events: none;
+    }
+
+    .wavelength-badge {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #fecdd3;
+      background: rgba(136, 19, 55, 0.6);
+      border: 1px solid rgba(255, 42, 85, 0.65);
+      padding: 5px 10px;
+      border-radius: 8px;
+      box-shadow: 0 0 14px rgba(255, 42, 85, 0.25);
+      pointer-events: none;
+    }
+
+    #webgl-fallback {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      background: #070b14;
+      color: #fca5a5;
+      z-index: 30;
+    }
+
+    /* Side Educational Panel */
+    .side-panel {
+      background: var(--panel-bg);
+      border-left: 1px solid var(--panel-border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 12px;
+      gap: 11px;
+    }
+
+    .card {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 12px;
+      padding: 11px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* Progress & Stage */
+    .progress-bar-bg {
+      height: 6px;
+      background: rgba(51, 65, 85, 0.7);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    #progress-fill {
+      height: 100%;
+      width: 12.5%;
+      background: linear-gradient(90deg, var(--accent-cyan), var(--accent-ruby));
+      transition: width 0.25s ease;
+    }
+
+    .stage-pills {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+
+    .stage-pill {
+      padding: 4px 0;
+      font-size: 0.72rem;
+      justify-content: center;
+      border-radius: 6px;
+    }
+
+    .stage-pill.current {
+      background: var(--accent-ruby);
+      border-color: #fda4af;
+      color: #fff;
+      box-shadow: 0 0 10px rgba(255, 42, 85, 0.45);
+    }
+
+    .stage-pill.done {
+      background: rgba(52, 211, 153, 0.18);
+      border-color: rgba(52, 211, 153, 0.5);
+      color: #a7f3d0;
+    }
+
+    #stage-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #f8fafc;
+    }
+
+    #stage-explanation {
+      font-size: 0.84rem;
+      line-height: 1.48;
+      color: #dbeafe;
+    }
+
+    .terms-box {
+      margin-top: 8px;
+      padding: 7px 9px;
+      background: rgba(30, 41, 59, 0.7);
+      border-left: 3px solid var(--accent-gold);
+      border-radius: 6px;
+      font-size: 0.76rem;
+      line-height: 1.4;
+      color: #fef3c7;
+    }
+
+    /* Energy Diagram */
+    #energy-canvas {
+      width: 100%;
+      height: 205px;
+      display: block;
+      background: rgba(6, 10, 20, 0.9);
+      border-radius: 8px;
+      border: 1px solid rgba(56, 189, 248, 0.22);
+    }
+
+    /* Population Inversion */
+    .pop-row {
+      display: grid;
+      grid-template-columns: 78px 1fr 42px;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.76rem;
+      margin-bottom: 6px;
+    }
+
+    .pop-track {
+      height: 10px;
+      background: rgba(30, 41, 59, 0.95);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .pop-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.2s ease;
+      border-radius: 999px;
+    }
+
+    .inversion-status {
+      margin-top: 6px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-align: center;
+      border: 1px solid rgba(148,163,184,0.25);
+      background: rgba(30, 41, 59, 0.7);
+    }
+
+    .inversion-status.achieved {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: rgba(52, 211, 153, 0.7);
+      color: #6ee7b7;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.2);
+    }
+
+    .slider-block {
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.25);
+    }
+
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      margin-bottom: 4px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent-ruby);
+      cursor: pointer;
+    }
+
+    .disclaimer-note {
+      margin-top: 5px;
+      font-size: 0.69rem;
+      color: #fcd34d;
+      line-height: 1.35;
+      background: rgba(120, 53, 15, 0.28);
+      padding: 5px 7px;
+      border-radius: 6px;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+    }
+
+    /* Crystal Composition Card */
+    .crystal-list {
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: #cbd5e1;
+      padding-left: 16px;
+    }
+
+    .crystal-list li { margin-bottom: 4px; }
+
+    /* Bottom Control Bar */
+    .bottom-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 14px;
+      background: rgba(8, 12, 24, 0.96);
+      border-top: 1px solid var(--panel-border);
+      z-index: 20;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .speed-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      background: rgba(30, 41, 59, 0.75);
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(148,163,184,0.25);
+    }
+
+    .speed-wrap input { width: 85px; }
+
+    /* Quiz Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 14px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 640px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid var(--accent-cyan);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+
+    .quiz-q {
+      margin-bottom: 14px;
+      padding: 11px;
+      background: rgba(30, 41, 59, 0.55);
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .quiz-q h4 {
+      font-size: 0.88rem;
+      margin-bottom: 8px;
+      color: #f8fafc;
+    }
+
+    .quiz-opt {
+      display: block;
+      width: 100%;
+      text-align: left;
+      margin-bottom: 5px;
+      padding: 7px 10px;
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+
+    .quiz-opt.correct {
+      background: rgba(16, 185, 129, 0.28);
+      border-color: #34d399;
+      color: #ecfdf5;
+    }
+
+    .quiz-opt.wrong {
+      background: rgba(239, 68, 68, 0.28);
+      border-color: #f87171;
+      color: #fef2f2;
+    }
+
+    .quiz-feedback {
+      font-size: 0.76rem;
+      margin-top: 6px;
+      color: #fde68a;
+      line-height: 1.4;
+    }
+
+    /* Mobile & Tablet Responsiveness */
+    @media (max-width: 920px) {
+      body { height: auto; min-height: 100vh; overflow-y: auto; }
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 46vh auto;
+      }
+      #viewport-wrap { min-height: 46vh; }
+      .side-panel { border-left: none; border-top: 1px solid var(--panel-border); overflow-y: visible; }
+      .bottom-controls { position: sticky; bottom: 0; }
+    }
+  </style>
+
+  <!-- Modern ES Module Import Map for Three.js + OrbitControls -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>Three-Level Ruby Laser — Interactive 3D Lab</h1>
+        <small>BTech Engineering Physics • Al₂O₃ : Cr³⁺ (~0.005% Cr₂O₃) • λ = 6943 Å (694.3 nm)</small>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button id="toggle-labels-btn" class="active">🏷️ Labels: ON</button>
+      <button id="toggle-energy-btn" class="active">⚡ Energy Levels: ON</button>
+      <button id="toggle-pop-btn" class="active">📊 Pop. Inversion: ON</button>
+      <button id="lang-toggle-btn" class="active">🗣️ Hinglish Mode</button>
+      <button id="open-quiz-btn" class="ruby-btn">📝 Take Quiz</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left/Main 3D WebGL Laboratory -->
+    <section id="viewport-wrap">
+      <canvas id="webgl-canvas"></canvas>
+      <div id="labels-layer"></div>
+
+      <div class="viewport-hud-top">
+        <div class="hud-group">
+          <button id="mode-lab-btn" class="active">🔬 Lab Setup 3D</button>
+          <button id="mode-crystal-btn">💎 Crystal Micro-View (Al₂O₃ + Cr³⁺)</button>
+        </div>
+        <div class="hud-group">
+          <button id="cam-overview-btn">🎥 Overview</button>
+          <button id="cam-resonator-btn">🔍 Resonator</button>
+          <button id="zoom-in-btn">➕</button>
+          <button id="zoom-out-btn">➖</button>
+          <button id="auto-rotate-btn">🔄 Auto-Rotate</button>
+        </div>
+      </div>
+
+      <div class="viewport-hint">
+        Drag: Rotate • Scroll / Pinch: Zoom • Right-Drag / Two-Finger: Pan
+      </div>
+      <div class="wavelength-badge">
+        Laser Output: λ = 6943 Å (694.3 nm) — Deep Red
+      </div>
+
+      <div id="webgl-fallback">
+        <div>
+          <h2>3D WebGL Scene Load Nahi Ho Saka</h2>
+          <p style="margin-top:8px;color:#cbd5e1;">
+            Please ensure WebGL is enabled and you have internet access so Three.js loads from CDN.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Pedagogical & Energy Diagram Panel -->
+    <aside class="side-panel">
+      <!-- Guided 8-Stage Teaching Card -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Guided Working Process</span>
+          <span id="stage-counter" style="font-size:0.76rem;color:#94a3b8;">Stage 1 / 8</span>
+        </div>
+        <div class="progress-bar-bg"><div id="progress-fill"></div></div>
+        <div class="stage-pills" id="stage-pills"></div>
+        <div id="stage-title">Stage 1: Optical Pumping</div>
+        <div id="stage-explanation"></div>
+        <div class="terms-box" id="tech-terms-box"></div>
+      </div>
+
+      <!-- Interactive Energy-Level Diagram -->
+      <div class="card" id="energy-panel">
+        <div class="card-header">
+          <span class="card-title">3-Level Energy Diagram (Schematic)</span>
+          <span style="font-size:0.72rem;color:#fda4af;">6943 Å (694.3 nm)</span>
+        </div>
+        <canvas id="energy-canvas" width="380" height="205"></canvas>
+      </div>
+
+      <!-- Population Inversion & Excited Ions Slider -->
+      <div class="card" id="pop-panel">
+        <div class="card-header">
+          <span class="card-title">Population Inversion (N₂ &gt; N₁)</span>
+          <span id="slider-mode-badge" style="font-size:0.7rem;color:#38bdf8;">Stage Auto</span>
+        </div>
+
+        <div class="pop-row">
+          <span>E₃ (Excited)</span>
+          <div class="pop-track"><div id="pop-n3-bar" class="pop-fill" style="background:#38bdf8;"></div></div>
+          <span id="pop-n3-val">0%</span>
+        </div>
+        <div class="pop-row">
+          <span>E₂ (Meta)</span>
+          <div class="pop-track"><div id="pop-n2-bar" class="pop-fill" style="background:#fbbf24;"></div></div>
+          <span id="pop-n2-val">0%</span>
+        </div>
+        <div class="pop-row">
+          <span>E₁ (Ground)</span>
+          <div class="pop-track"><div id="pop-n1-bar" class="pop-fill" style="background:#a78bfa;"></div></div>
+          <span id="pop-n1-val">100%</span>
+        </div>
+
+        <div id="inversion-badge" class="inversion-status">
+          Normal State: N₁ &gt; N₂ (Inversion Not Yet Achieved)
+        </div>
+
+        <div class="slider-block">
+          <div class="slider-label">
+            <span>Illustrative Excited Cr³⁺ Ions Control:</span>
+            <strong id="ion-slider-val" style="color:#fda4af;">10%</strong>
+          </div>
+          <input type="range" id="ion-slider" min="0" max="92" value="10" />
+          <div class="disclaimer-note">
+            ⚠️ <strong>Illustrative Educational Model:</strong> Yeh slider sirf samajhne ke liye hai ki excited ions badhne par N₂ &gt; N₁ (Population Inversion) kaise hota hai; yeh real ruby laser ki laboratory measurement nahi hai.
+          </div>
+        </div>
+      </div>
+
+      <!-- Ruby Crystal Composition -->
+      <div class="card" id="crystal-info-card">
+        <div class="card-header">
+          <span class="card-title">Ruby Crystal Composition</span>
+          <span style="font-size:0.7rem;color:#fda4af;">Al₂O₃ : Cr³⁺</span>
+        </div>
+        <ul class="crystal-list">
+          <li><strong>Host Material:</strong> Synthetic Aluminium Oxide (<strong>Al₂O₃</strong> / Corundum) — ek colourless transparent crystal lattice.</li>
+          <li><strong>Active Dopant Ions:</strong> Kuch <strong>Al³⁺</strong> ions ko <strong>Cr³⁺ (Chromium)</strong> ions replace karte hain.</li>
+          <li><strong>Doping Concentration:</strong> Lagbhag <strong>0.005% chromium oxide (Cr₂O₃) by weight</strong> (aapke notes ke mutabik).</li>
+          <li><strong>Why Pink / Red?</strong> Cr³⁺ ions white light ke green aur blue-violet hisse ko absorb kar lete hain aur red light transmit/emit karte hain — isliye Ruby pink ya deep red dikhta hai!</li>
+        </ul>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Bottom Playback & Speed Controls -->
+  <footer class="bottom-controls">
+    <div class="control-group">
+      <button id="play-pause-btn" class="ruby-btn">⏸️ Pause</button>
+      <button id="prev-stage-btn">⏮️ Prev Step</button>
+      <button id="next-stage-btn">⏭️ Next Step</button>
+      <button id="replay-btn">🔁 Replay</button>
+      <button id="reset-btn">🧹 Reset</button>
+    </div>
+
+    <div class="control-group">
+      <button id="slow-mo-btn">🐢 Slow Motion: OFF</button>
+      <div class="speed-wrap">
+        <span>Speed:</span>
+        <input type="range" id="speed-slider" min="0.25" max="2.5" step="0.25" value="1" />
+        <strong id="speed-val">1.0x</strong>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Post-Simulation Quiz Modal -->
+  <div id="quiz-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="card-header">
+        <span class="card-title" style="font-size:0.95rem;">BTech Physics Quick Quiz — Ruby Laser</span>
+        <button id="close-quiz-btn">✖ Close</button>
+      </div>
+      <div id="quiz-score-box" style="margin-bottom:10px;font-size:0.84rem;color:#7dd3fc;">
+        Test your understanding after completing the 8 stages!
+      </div>
+      <div id="quiz-body"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================
+    // 1. PEDAGOGICAL STAGE DATA (HINGLISH + SIMPLE ENGLISH)
+    // =========================================================
+    const STAGES = [
+      {
+        id: 1,
+        title: "Stage 1: Optical Pumping",
+        hinglish: "Sabse pehle High-Voltage Power Supply helical Xenon flash lamp ko trigger karti hai. Jab Xenon flash lamp bright broadband light (blue-green spectrum) emit karta hai, tab Ruby rod ke andar maujood Cr³⁺ ions is light energy ko absorb karte hain.",
+        english: "The HV power supply fires the helical Xenon flash lamp. Broadband blue-green pump light enters the Ruby rod and is absorbed by ground-state Cr³⁺ ions.",
+        terms: "Optical Pumping: Light energy (photons) dekar atoms/ions ko lower energy level se higher energy level mein bhejne ka process.",
+        duration: 5.5,
+        pop: { n1: 82, n2: 4, n3: 14 }
+      },
+      {
+        id: 2,
+        title: "Stage 2: Excitation (E₁ → E₃)",
+        hinglish: "Pump light absorb karne ke baad, Cr³⁺ ions ke electrons ground state E₁ se jump karke higher excited state (absorption band) E₃ mein chale jaate hain. Dhyan dein: yeh 3-level system hai (E₁, E₂, E₃), 4-level laser nahi.",
+        english: "After absorbing pump photons, Cr³⁺ electrons get excited from ground state E₁ up to the broad higher excited level E₃.",
+        terms: "Excitation: Electron ka energy absorb karke ground state (E₁) se upper unstable energy state (E₃) mein jump karna.",
+        duration: 5.5,
+        pop: { n1: 42, n2: 14, n3: 44 }
+      },
+      {
+        id: 3,
+        title: "Stage 3: Non-Radiative Transition (E₃ → E₂)",
+        hinglish: "E₃ state bahut unstable hoti hai (lifetime sirf nanoseconds ke aas-paas). Isliye excited ions turant apni thodi energy Al₂O₃ crystal lattice ko heat/vibrations (phonons) ke roop mein dekar metastable state E₂ mein gir jaate hain — bina light emit kiye! Isi heat ki wajah se cooling arrangement zaroori hota hai.",
+        english: "E₃ is short-lived. Ions quickly transfer excess energy as heat/lattice vibrations (phonons) to the Al₂O₃ host crystal and relax non-radiatively to E₂. Cooling pipes remove this heat.",
+        terms: "Non-radiative Transition: Aisi energy drop jisme photon (light) emit nahi hota, balki energy crystal lattice mein heat (phonons) ban jaati hai.",
+        duration: 6.0,
+        pop: { n1: 36, n2: 52, n3: 12 }
+      },
+      {
+        id: 4,
+        title: "Stage 4: Metastable State (E₂)",
+        hinglish: "E₂ ek special 'Metastable State' hai jiska lifetime E₃ ke muqable hazaaron guna zyada hota hai (~milliseconds). Is lambi lifetime ki wajah se Cr³⁺ ions turant E₁ par wapas nahi girte, balki E₂ level par ikattha (accumulate) hone lagte hain.",
+        english: "E₂ is a long-lived metastable state. Because ions stay here much longer than at E₃, excited Cr³⁺ ions accumulate at E₂.",
+        terms: "Metastable State: Aisi excited energy state jahan ions kaafi der tak ruk sakte hain, jo laser action ke liye zaroori hota hai.",
+        duration: 5.5,
+        pop: { n1: 30, n2: 66, n3: 4 }
+      },
+      {
+        id: 5,
+        title: "Stage 5: Population Inversion (N₂ > N₁)",
+        hinglish: "Jaise-jaise E₂ par ions jama hote hain, metastable state E₂ ki population (N₂) ground state E₁ ki population (N₁) se zyada ho jaati hai (N₂ > N₁). Is condition ko 'Population Inversion' kehte hain. 3-level Ruby laser mein 50% se zyada ground ions ko pump karna padta hai — isliye Ruby laser pulsed operate karta hai!",
+        english: "More Cr³⁺ ions now occupy metastable level E₂ than ground state E₁ (N₂ > N₁). Because a 3-level laser must deplete over half of E₁, Ruby lasers typically operate in pulses.",
+        terms: "Population Inversion: Jab higher metastable level (E₂) mein atoms ki sankhya lower ground level (E₁) se zyada ho jaaye (N₂ > N₁).",
+        duration: 6.0,
+        pop: { n1: 24, n2: 73, n3: 3 }
+      },
+      {
+        id: 6,
+        title: "Stage 6: Stimulated Emission (E₂ → E₁)",
+        hinglish: "Ab ek 6943 Å (694.3 nm) wavelength ka initial red photon (spontaneous emission se aaya) E₂ mein baithe excited Cr³⁺ ion se takrata hai. Yeh us ion ko stimulate karta hai ki woh E₁ par gire aur ek bilkul SAME energy, frequency, phase aur direction wala doosra red photon emit kare!",
+        english: "A 694.3 nm photon triggers an excited Cr³⁺ ion in E₂ to drop to E₁, emitting an identical second photon with the same frequency, phase, and direction.",
+        terms: "Stimulated Emission: Ek incoming photon ke trigger se excited ion ka duplicate (coherent) photon emit karna. Note: Pumping broadband hoti hai, par laser output 6943 Å (694.3 nm) red hota hai.",
+        duration: 6.5,
+        pop: { n1: 32, n2: 66, n3: 2 }
+      },
+      {
+        id: 7,
+        title: "Stage 7: Optical Amplification (Resonator)",
+        hinglish: "Rod ke axis ke parallel chalne wale red photons dono mirrors (left mein 100% Fully Silvered Mirror aur right mein Partially Silvered Mirror) ke beech baar-baar reflect hote hain. Har trip mein aur zyada stimulated emissions hote hain, jisse coherent red light amplify ho jaati hai!",
+        english: "Axial photons bounce repeatedly between the 100% fully silvered mirror and the partially silvered mirror inside the optical resonator, amplifying coherent red light via cascade stimulated emission.",
+        terms: "Optical Resonator: Do parallel mirrors ke beech ki cavity jo sirf axis-aligned coherent photons ko baar-baar amplify karti hai.",
+        duration: 6.5,
+        pop: { n1: 40, n2: 58, n3: 2 }
+      },
+      {
+        id: 8,
+        title: "Stage 8: Laser Output (6943 Å / 694.3 nm)",
+        hinglish: "Jab resonator ke andar red light intensity threshold ko paar kar leti hai, tab right side ke Partially Silvered Mirror se ek intense, monochromatic, unidirectional aur coherent red laser beam (λ = 6943 Å = 694.3 nm) bahar nikalti hai!",
+        english: "Once optical gain exceeds cavity losses, an intense, coherent, directional red laser beam at 6943 Å (694.3 nm) emerges through the partially silvered output mirror.",
+        terms: "LASER Output: Light Amplification by Stimulated Emission of Radiation — sharp red pulse at 694.3 nm.",
+        duration: 7.0,
+        pop: { n1: 58, n2: 40, n3: 2 }
+      }
+    ];
+
+    // =========================================================
+    // 2. APP STATE
+    // =========================================================
+    const state = {
+      stageIndex: 0, // 0..7
+      stageElapsed: 0,
+      isPlaying: true,
+      slowMotion: false,
+      speedMultiplier: 1.0,
+      showLabels: true,
+      showEnergy: true,
+      showPop: true,
+      hinglishMode: true,
+      viewMode: 'lab', // 'lab' | 'crystal'
+      autoRotate: false,
+      manualIonOverride: false,
+      manualIonPct: 10
+    };
+
+    // =========================================================
+    // 3. THREE.JS SCENE SETUP
+    // =========================================================
+    const canvas = document.getElementById('webgl-canvas');
+    const viewportWrap = document.getElementById('viewport-wrap');
+    const labelsLayer = document.getElementById('labels-layer');
+
+    let renderer, scene, camera, controls;
+    let labGroup, crystalGroup;
+    let rubyRodMat, flashTubeMat, flashLight, beamInnerMesh, beamOuterMesh, beamInnerMat, beamOuterMat;
+    let targetGlowMat, powerLedMat;
+    const rodIons = [];
+    const pumpPhotons = [];
+    const cavityPhotons = [];
+    const coolantParticles = [];
+    const latticeCrIons = [];
+    const labelAnchors = [];
+
+    function initThree() {
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(viewportWrap.clientWidth, viewportWrap.clientHeight);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.18;
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x060a14);
+        scene.fog = new THREE.FogExp2(0x060a14, 0.032);
+
+        camera = new THREE.PerspectiveCamera(45, viewportWrap.clientWidth / viewportWrap.clientHeight, 0.1, 100);
+        camera.position.set(0.8, 3.8, 8.6);
+
+        controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.minDistance = 2.2;
+        controls.maxDistance = 18;
+        controls.target.set(0, 1.15, 0);
+
+        // Lab Lighting
+        const ambient = new THREE.AmbientLight(0x94a3b8, 0.7);
+        scene.add(ambient);
+
+        const dirLight = new THREE.DirectionalLight(0xe2e8f0, 1.5);
+        dirLight.position.set(5, 9, 6);
+        scene.add(dirLight);
+
+        const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.8);
+        rimLight.position.set(-6, 4, -5);
+        scene.add(rimLight);
+
+        // Subtle lab floor grid
+        const grid = new THREE.GridHelper(26, 26, 0x1e3a5f, 0x0f172a);
+        grid.position.y = -0.02;
+        scene.add(grid);
+
+        buildLabSetup();
+        buildCrystalMicroView();
+
+        // Resize observer for desktop + mobile responsiveness
+        const ro = new ResizeObserver(() => {
+          const w = viewportWrap.clientWidth;
+          const h = viewportWrap.clientHeight;
+          if (w > 0 && h > 0) {
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+          }
+        });
+        ro.observe(viewportWrap);
+
+        return true;
+      } catch (err) {
+        console.error('WebGL Init Failed:', err);
+        document.getElementById('webgl-fallback').style.display = 'flex';
+        return false;
+      }
+    }
+
+    // Custom Helix Curve around X-axis for Xenon Flash Lamp
+    class HelixCurve extends THREE.Curve {
+      constructor(radius = 0.66, length = 3.5, turns = 7.5) {
+        super();
+        this.radius = radius;
+        this.length = length;
+        this.turns = turns;
+      }
+      getPoint(t) {
+        const x = (t - 0.5) * this.length;
+        const angle = t * Math.PI * 2 * this.turns;
+        const y = Math.cos(angle) * this.radius;
+        const z = Math.sin(angle) * this.radius;
+        return new THREE.Vector3(x, y, z);
+      }
+    }
+
+    function addLabelAnchor(name, obj, offset = new THREE.Vector3(0, 0.5, 0)) {
+      const el = document.createElement('div');
+      el.className = 'label-3d';
+      el.textContent = name;
+      labelsLayer.appendChild(el);
+      labelAnchors.push({ obj, offset, el });
+    }
+
+    function buildLabSetup() {
+      labGroup = new THREE.Group();
+      scene.add(labGroup);
+
+      // Optical Table / Bench
+      const tableGeo = new THREE.BoxGeometry(10.5, 0.35, 4.6);
+      const tableMat = new THREE.MeshStandardMaterial({ color: 0x162033, metalness: 0.72, roughness: 0.32 });
+      const table = new THREE.Mesh(tableGeo, tableMat);
+      table.position.set(0, 0.175, 0);
+      labGroup.add(table);
+
+      // Optical Rail
+      const railGeo = new THREE.BoxGeometry(6.8, 0.14, 0.7);
+      const railMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.25 });
+      const rail = new THREE.Mesh(railGeo, railMat);
+      rail.position.set(-0.3, 0.42, 0);
+      labGroup.add(rail);
+
+      const axisY = 1.45;
+
+      // Support Pedestals for mirrors & rod
+      const postMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8, roughness: 0.3 });
+      [-2.6, -1.5, 1.5, 2.6].forEach(px => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.9, 16), postMat);
+        post.position.set(px, 0.9, 0);
+        labGroup.add(post);
+      });
+
+      // 1. Cylindrical Synthetic Ruby Crystal Rod (Al2O3 : Cr3+)
+      const rodGeo = new THREE.CylinderGeometry(0.36, 0.36, 3.8, 36);
+      rodGeo.rotateZ(Math.PI / 2);
+      rubyRodMat = new THREE.MeshPhysicalMaterial({
+        color: 0xff3b6b,
+        emissive: 0x440014,
+        emissiveIntensity: 0.45,
+        roughness: 0.15,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.62,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.08
+      });
+      const rubyRod = new THREE.Mesh(rodGeo, rubyRodMat);
+      rubyRod.position.set(0, axisY, 0);
+      labGroup.add(rubyRod);
+      addLabelAnchor("Ruby Rod (Al₂O₃ + 0.005% Cr³⁺)", rubyRod, new THREE.Vector3(0, 0.95, 0));
+
+      // Cr3+ ions inside Ruby Rod (visible particles)
+      const ionGeo = new THREE.SphereGeometry(0.036, 10, 10);
+      for (let i = 0; i < 64; i++) {
+        const x = (Math.random() - 0.5) * 3.4;
+        const r = Math.sqrt(Math.random()) * 0.27;
+        const th = Math.random() * Math.PI * 2;
+        const mat = new THREE.MeshBasicMaterial({ color: 0x60a5fa });
+        const mesh = new THREE.Mesh(ionGeo, mat);
+        mesh.position.set(x, axisY + Math.cos(th) * r, Math.sin(th) * r);
+        labGroup.add(mesh);
+        rodIons.push({ mesh, basePos: mesh.position.clone(), phase: Math.random() * Math.PI * 2 });
+      }
+
+      // 2. Helical Xenon Flash Lamp surrounding Ruby Rod
+      const helixCurve = new HelixCurve(0.62, 3.35, 7.5);
+      const helixGeo = new THREE.TubeGeometry(helixCurve, 220, 0.068, 14, false);
+      flashTubeMat = new THREE.MeshStandardMaterial({
+        color: 0xcbd5e1,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.2,
+        roughness: 0.18,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.88
+      });
+      const flashLamp = new THREE.Mesh(helixGeo, flashTubeMat);
+      flashLamp.position.set(0, axisY, 0);
+      labGroup.add(flashLamp);
+      addLabelAnchor("Helical Xenon Flash Lamp", flashLamp, new THREE.Vector3(-0.9, 0.85, 0.5));
+
+      flashLight = new THREE.PointLight(0x7dd3fc, 0, 7.5);
+      flashLight.position.set(0, axisY, 0);
+      labGroup.add(flashLight);
+
+      // Transparent Cutaway Glass Cooling Jacket around assembly
+      const jacketGeo = new THREE.CylinderGeometry(0.82, 0.82, 3.65, 32, 1, true);
+      jacketGeo.rotateZ(Math.PI / 2);
+      const jacketMat = new THREE.MeshPhysicalMaterial({
+        color: 0x93c5fd,
+        transparent: true,
+        opacity: 0.14,
+        roughness: 0.1,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const jacket = new THREE.Mesh(jacketGeo, jacketMat);
+      jacket.position.set(0, axisY, 0);
+      labGroup.add(jacket);
+
+      // 3. Fully Silvered Mirror M1 (Left, 100% Reflective)
+      const m1Group = new THREE.Group();
+      m1Group.position.set(-2.6, axisY, 0);
+      const mirrorMountMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.28 });
+      const m1Ring = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.16, 32), mirrorMountMat);
+      m1Ring.rotation.z = Math.PI / 2;
+      m1Group.add(m1Ring);
+
+      const m1FaceMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 1.0, roughness: 0.04 });
+      const m1Face = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.18, 32), m1FaceMat);
+      m1Face.rotation.z = Math.PI / 2;
+      m1Group.add(m1Face);
+      labGroup.add(m1Group);
+      addLabelAnchor("Fully Silvered Mirror (100%)", m1Group, new THREE.Vector3(0, 0.72, 0));
+
+      // 4. Partially Silvered Mirror M2 (Right, Output Coupler)
+      const m2Group = new THREE.Group();
+      m2Group.position.set(2.6, axisY, 0);
+      const m2Ring = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.16, 32), mirrorMountMat);
+      m2Ring.rotation.z = Math.PI / 2;
+      m2Group.add(m2Ring);
+
+      const m2FaceMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe0f2fe,
+        metalness: 0.65,
+        roughness: 0.08,
+        transparent: true,
+        opacity: 0.68
+      });
+      const m2Face = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.18, 32), m2FaceMat);
+      m2Face.rotation.z = Math.PI / 2;
+      m2Group.add(m2Face);
+      labGroup.add(m2Group);
+      addLabelAnchor("Partially Silvered Mirror", m2Group, new THREE.Vector3(0, 0.72, 0));
+
+      // Optical Resonator Bracket Label Anchor
+      const resonatorMarker = new THREE.Object3D();
+      resonatorMarker.position.set(0, axisY + 1.18, 0);
+      labGroup.add(resonatorMarker);
+      addLabelAnchor("Optical Resonator Cavity", resonatorMarker, new THREE.Vector3(0, 0, 0));
+
+      // 5. High-Voltage Power Supply + Cables to Flash Lamp
+      const psuGroup = new THREE.Group();
+      psuGroup.position.set(-2.9, 0.88, -1.45);
+      const psuBox = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, 1.05, 1.0),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.4 })
+      );
+      psuGroup.add(psuBox);
+      powerLedMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const psuLed = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), powerLedMat);
+      psuLed.position.set(0.48, 0.25, 0.52);
+      psuGroup.add(psuLed);
+      labGroup.add(psuGroup);
+      addLabelAnchor("HV Power Supply", psuGroup, new THREE.Vector3(0, 0.75, 0));
+
+      // Cables from PSU to Flash Lamp
+      const cableMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 });
+      const c1 = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-2.3, 1.0, -1.0),
+        new THREE.Vector3(-2.0, 1.15, -0.6),
+        new THREE.Vector3(-1.68, axisY + 0.4, 0.0)
+      ]);
+      const c2 = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-2.1, 0.85, -1.0),
+        new THREE.Vector3(0.0, 0.65, -0.9),
+        new THREE.Vector3(1.68, axisY - 0.4, 0.0)
+      ]);
+      labGroup.add(new THREE.Mesh(new THREE.TubeGeometry(c1, 24, 0.03, 8, false), cableMat));
+      labGroup.add(new THREE.Mesh(new THREE.TubeGeometry(c2, 24, 0.03, 8, false), cableMat));
+
+      // 6. Cooling Arrangement (Chiller Unit + Transparent Coolant Pipes + Flowing Droplets)
+      const chiller = new THREE.Mesh(
+        new THREE.BoxGeometry(1.35, 0.95, 1.0),
+        new THREE.MeshStandardMaterial({ color: 0x0f3b57, metalness: 0.45, roughness: 0.35 })
+      );
+      chiller.position.set(1.2, 0.82, -1.48);
+      labGroup.add(chiller);
+      addLabelAnchor("Cooling Arrangement (Chiller)", chiller, new THREE.Vector3(0, 0.72, 0));
+
+      const pipeMat = new THREE.MeshPhysicalMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.45,
+        roughness: 0.15
+      });
+      const pipeCurveIn = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.8, 1.15, -1.0),
+        new THREE.Vector3(-0.6, 1.05, -0.9),
+        new THREE.Vector3(-1.2, axisY - 0.6, -0.5)
+      ]);
+      const pipeCurveOut = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(1.2, axisY - 0.6, -0.5),
+        new THREE.Vector3(1.4, 1.1, -0.95),
+        new THREE.Vector3(1.5, 1.1, -1.05)
+      ]);
+      labGroup.add(new THREE.Mesh(new THREE.TubeGeometry(pipeCurveIn, 24, 0.045, 10, false), pipeMat));
+      labGroup.add(new THREE.Mesh(new THREE.TubeGeometry(pipeCurveOut, 24, 0.045, 10, false), pipeMat));
+
+      const dropGeo = new THREE.SphereGeometry(0.032, 8, 8);
+      const dropMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
+      for (let i = 0; i < 12; i++) {
+        const m = new THREE.Mesh(dropGeo, dropMat);
+        labGroup.add(m);
+        coolantParticles.push({ mesh: m, curve: i % 2 === 0 ? pipeCurveIn : pipeCurveOut, t: (i / 12) });
+      }
+
+      // 7. Internal Resonator Coherent Beam + External Output Laser Beam + Detector Screen
+      const innerGeo = new THREE.CylinderGeometry(0.11, 0.11, 5.1, 20);
+      innerGeo.rotateZ(Math.PI / 2);
+      beamInnerMat = new THREE.MeshBasicMaterial({
+        color: 0xff1e4d,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      beamInnerMesh = new THREE.Mesh(innerGeo, beamInnerMat);
+      beamInnerMesh.position.set(0, axisY, 0);
+      labGroup.add(beamInnerMesh);
+
+      const outerGeo = new THREE.CylinderGeometry(0.075, 0.075, 2.35, 20);
+      outerGeo.rotateZ(Math.PI / 2);
+      beamOuterMat = new THREE.MeshBasicMaterial({
+        color: 0xff1e4d,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      beamOuterMesh = new THREE.Mesh(outerGeo, beamOuterMat);
+      beamOuterMesh.position.set(3.85, axisY, 0);
+      labGroup.add(beamOuterMesh);
+      addLabelAnchor("Red Laser Output (694.3 nm)", beamOuterMesh, new THREE.Vector3(0.4, 0.45, 0));
+
+      // Beam Target Detector
+      const targetStand = new THREE.Mesh(
+        new THREE.BoxGeometry(0.18, 1.4, 0.9),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.35 })
+      );
+      targetStand.position.set(5.05, 1.05, 0);
+      labGroup.add(targetStand);
+
+      targetGlowMat = new THREE.MeshBasicMaterial({ color: 0xff1e4d, transparent: true, opacity: 0 });
+      const targetSpot = new THREE.Mesh(new THREE.CircleGeometry(0.18, 24), targetGlowMat);
+      targetSpot.rotation.y = -Math.PI / 2;
+      targetSpot.position.set(4.95, axisY, 0);
+      labGroup.add(targetSpot);
+
+      // Pump Photons (from Flash Lamp inward to Ruby Rod)
+      const pumpGeo = new THREE.SphereGeometry(0.038, 8, 8);
+      for (let i = 0; i < 24; i++) {
+        const m = new THREE.Mesh(pumpGeo, new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0 }));
+        labGroup.add(m);
+        pumpPhotons.push({
+          mesh: m,
+          x: (Math.random() - 0.5) * 3.1,
+          angle: Math.random() * Math.PI * 2,
+          progress: Math.random()
+        });
+      }
+
+      // Cavity Stimulated Photons (bouncing along X axis)
+      const cavGeo = new THREE.SphereGeometry(0.048, 10, 10);
+      for (let i = 0; i < 18; i++) {
+        const m = new THREE.Mesh(cavGeo, new THREE.MeshBasicMaterial({ color: 0xff2a55, transparent: true, opacity: 0 }));
+        labGroup.add(m);
+        cavityPhotons.push({
+          mesh: m,
+          x: (Math.random() - 0.5) * 4.8,
+          dir: i % 2 === 0 ? 1 : -1,
+          yOff: (Math.random() - 0.5) * 0.2,
+          zOff: (Math.random() - 0.5) * 0.2,
+          speed: 3.5 + Math.random() * 2.5
+        });
+      }
+    }
+
+    function buildCrystalMicroView() {
+      crystalGroup = new THREE.Group();
+      crystalGroup.visible = false;
+      scene.add(crystalGroup);
+
+      // Enlarged 3D Corundum (Al2O3) + Cr3+ Lattice
+      const oGeo = new THREE.SphereGeometry(0.22, 18, 18);
+      const oMat = new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.72 });
+
+      const alGeo = new THREE.SphereGeometry(0.32, 22, 22);
+      const alMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.65, roughness: 0.28 });
+
+      const crGeo = new THREE.SphereGeometry(0.36, 24, 24);
+      const crMat = new THREE.MeshStandardMaterial({
+        color: 0xff2a55,
+        emissive: 0x9f1239,
+        emissiveIntensity: 0.75,
+        metalness: 0.3,
+        roughness: 0.2
+      });
+
+      const bondMat = new THREE.MeshBasicMaterial({ color: 0x475569, transparent: true, opacity: 0.45 });
+
+      const spacing = 1.25;
+      const positions = [];
+      for (let ix = -1; ix <= 1; ix++) {
+        for (let iy = 0; iy <= 2; iy++) {
+          for (let iz = -1; iz <= 1; iz++) {
+            const px = ix * spacing;
+            const py = 0.4 + iy * spacing;
+            const pz = iz * spacing;
+            const isCr = (ix === 0 && iy === 1 && iz === 0) || (ix === 1 && iy === 2 && iz === -1);
+            const sphere = new THREE.Mesh(isCr ? crGeo : alGeo, isCr ? crMat : alMat);
+            sphere.position.set(px, py, pz);
+            crystalGroup.add(sphere);
+            if (isCr) latticeCrIons.push(sphere);
+            positions.push(new THREE.Vector3(px, py, pz));
+
+            // Add surrounding O2- ions
+            if (ix < 1) {
+              const ox = new THREE.Mesh(oGeo, oMat);
+              ox.position.set(px + spacing * 0.5, py + 0.15, pz);
+              crystalGroup.add(ox);
+            }
+            if (iy < 2) {
+              const oy = new THREE.Mesh(oGeo, oMat);
+              oy.position.set(px, py + spacing * 0.5, pz + 0.15);
+              crystalGroup.add(oy);
+            }
+          }
+        }
+      }
+
+      // Lattice wireframe box
+      const box = new THREE.BoxGeometry(2.8, 2.8, 2.8);
+      const edges = new THREE.EdgesGeometry(box);
+      const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.45 }));
+      line.position.set(0, 1.65, 0);
+      crystalGroup.add(line);
+      void bondMat;
+    }
+
+    // =========================================================
+    // 4. INTERACTIVE 2D ENERGY-LEVEL DIAGRAM (CANVAS)
+    // =========================================================
+    const eCanvas = document.getElementById('energy-canvas');
+    const eCtx = eCanvas.getContext('2d');
+    let animClock = 0;
+
+    function drawEnergyDiagram(stageNum, pop) {
+      const w = eCanvas.width;
+      const h = eCanvas.height;
+      eCtx.clearRect(0, 0, w, h);
+
+      const xLeft = 65;
+      const xRight = w - 25;
+      const yE3 = 36;
+      const yE2 = 104;
+      const yE1 = 176;
+
+      // Draw E3 Band (Higher Excited State - Broad Band)
+      eCtx.fillStyle = 'rgba(56, 189, 248, 0.18)';
+      eCtx.fillRect(xLeft, yE3 - 10, xRight - xLeft, 20);
+      eCtx.strokeStyle = '#38bdf8';
+      eCtx.lineWidth = 2;
+      eCtx.beginPath();
+      eCtx.moveTo(xLeft, yE3);
+      eCtx.lineTo(xRight, yE3);
+      eCtx.stroke();
+
+      // Draw E2 Metastable State
+      eCtx.strokeStyle = '#fbbf24';
+      eCtx.lineWidth = 2.6;
+      eCtx.beginPath();
+      eCtx.moveTo(xLeft, yE2);
+      eCtx.lineTo(xRight, yE2);
+      eCtx.stroke();
+
+      // Draw E1 Ground State
+      eCtx.strokeStyle = '#a78bfa';
+      eCtx.lineWidth = 2.6;
+      eCtx.beginPath();
+      eCtx.moveTo(xLeft, yE1);
+      eCtx.lineTo(xRight, yE1);
+      eCtx.stroke();
+
+      // Schematic Labels
+      eCtx.font = 'bold 12px sans-serif';
+      eCtx.fillStyle = '#7dd3fc';
+      eCtx.fillText('E₃', 12, yE3 + 4);
+      eCtx.font = '10px sans-serif';
+      eCtx.fillText('Excited', 30, yE3 + 4);
+
+      eCtx.font = 'bold 12px sans-serif';
+      eCtx.fillStyle = '#fde047';
+      eCtx.fillText('E₂', 12, yE2 + 4);
+      eCtx.font = '10px sans-serif';
+      eCtx.fillText('Meta', 32, yE2 + 4);
+
+      eCtx.font = 'bold 12px sans-serif';
+      eCtx.fillStyle = '#c4b5fd';
+      eCtx.fillText('E₁', 12, yE1 + 4);
+      eCtx.font = '10px sans-serif';
+      eCtx.fillText('Ground', 29, yE1 + 4);
+
+      eCtx.fillStyle = '#64748b';
+      eCtx.font = '9.5px sans-serif';
+      eCtx.fillText('Schematic Energy Levels (Not to Scale)', xLeft, 14);
+
+      // Helper arrow
+      function drawArrow(x1, y1, x2, y2, color, dashed = false) {
+        eCtx.save();
+        eCtx.strokeStyle = color;
+        eCtx.fillStyle = color;
+        eCtx.lineWidth = 2.2;
+        if (dashed) eCtx.setLineDash([4, 3]);
+        eCtx.beginPath();
+        eCtx.moveTo(x1, y1);
+        eCtx.lineTo(x2, y2);
+        eCtx.stroke();
+        eCtx.setLineDash([]);
+        const ang = Math.atan2(y2 - y1, x2 - x1);
+        eCtx.beginPath();
+        eCtx.moveTo(x2, y2);
+        eCtx.lineTo(x2 - 8 * Math.cos(ang - 0.45), y2 - 8 * Math.sin(ang - 0.45));
+        eCtx.lineTo(x2 - 8 * Math.cos(ang + 0.45), y2 - 8 * Math.sin(ang + 0.45));
+        eCtx.closePath();
+        eCtx.fill();
+        eCtx.restore();
+      }
+
+      // Transition 1: E1 -> E3 Optical Pumping
+      const pumpActive = stageNum === 1 || stageNum === 2 || state.manualIonOverride;
+      drawArrow(110, yE1 - 4, 110, yE3 + 6, pumpActive ? '#38bdf8' : 'rgba(56,189,248,0.35)');
+      eCtx.fillStyle = pumpActive ? '#7dd3fc' : '#475569';
+      eCtx.font = '10px sans-serif';
+      eCtx.fillText('Optical Pumping', 72, (yE1 + yE3) / 2 - 4);
+      eCtx.fillText('(Xenon Flash)', 76, (yE1 + yE3) / 2 + 8);
+
+      if (pumpActive) {
+        const pProg = (animClock * 0.9) % 1;
+        const py = yE1 - 6 - pProg * (yE1 - yE3 - 14);
+        eCtx.beginPath();
+        eCtx.arc(110, py, 4.2, 0, Math.PI * 2);
+        eCtx.fillStyle = '#38bdf8';
+        eCtx.fill();
+      }
+
+      // Transition 2: E3 -> E2 Non-radiative Transition (wavy)
+      const nrActive = stageNum === 3 || stageNum === 4;
+      eCtx.save();
+      eCtx.strokeStyle = nrActive ? '#34d399' : 'rgba(52,211,153,0.35)';
+      eCtx.lineWidth = 2;
+      eCtx.beginPath();
+      const xNR = 212;
+      for (let y = yE3 + 6; y <= yE2 - 8; y += 2) {
+        const wx = xNR + Math.sin((y - yE3) * 0.35 + animClock * 6) * 4;
+        if (y === yE3 + 6) eCtx.moveTo(wx, y);
+        else eCtx.lineTo(wx, y);
+      }
+      eCtx.stroke();
+      eCtx.fillStyle = nrActive ? '#6ee7b7' : '#475569';
+      eCtx.fillText('Non-radiative', 224, (yE3 + yE2) / 2 - 2);
+      eCtx.fillText('(Heat to Lattice)', 224, (yE3 + yE2) / 2 + 10);
+      eCtx.restore();
+
+      // Transition 3: E2 -> E1 Stimulated Emission (6943 Å / 694.3 nm)
+      const lasingActive = stageNum >= 6;
+      drawArrow(270, yE2 + 4, 270, yE1 - 6, lasingActive ? '#ff2a55' : 'rgba(255,42,85,0.4)');
+      eCtx.fillStyle = lasingActive ? '#fda4af' : '#64748b';
+      eCtx.font = 'bold 10px sans-serif';
+      eCtx.fillText('Stimulated Emission', 278, (yE2 + yE1) / 2 - 4);
+      eCtx.fillText('λ = 6943 Å (694.3 nm)', 278, (yE2 + yE1) / 2 + 9);
+
+      if (lasingActive) {
+        const lProg = (animClock * 1.3) % 1;
+        const ly = yE2 + 6 + lProg * (yE1 - yE2 - 14);
+        eCtx.beginPath();
+        eCtx.arc(270, ly, 4.5, 0, Math.PI * 2);
+        eCtx.fillStyle = '#ff2a55';
+        eCtx.fill();
+      }
+
+      // Draw Population Dots on E1, E2, E3 (total 16 schematic ions)
+      const totalDots = 16;
+      const d3 = Math.round((pop.n3 / 100) * totalDots);
+      const d2 = Math.round((pop.n2 / 100) * totalDots);
+      const d1 = Math.max(0, totalDots - d3 - d2);
+
+      function drawDots(count, yLevel, color) {
+        for (let i = 0; i < count; i++) {
+          eCtx.beginPath();
+          eCtx.arc(xLeft + 14 + i * 16, yLevel - 7, 4, 0, Math.PI * 2);
+          eCtx.fillStyle = color;
+          eCtx.fill();
+        }
+      }
+      drawDots(d3, yE3, '#38bdf8');
+      drawDots(d2, yE2, '#fbbf24');
+      drawDots(d1, yE1, '#a78bfa');
+    }
+
+    // =========================================================
+    // 5. UI BINDINGS & POPULATION LOGIC
+    // =========================================================
+    const stagePillsEl = document.getElementById('stage-pills');
+    const stageCounterEl = document.getElementById('stage-counter');
+    const progressFillEl = document.getElementById('progress-fill');
+    const stageTitleEl = document.getElementById('stage-title');
+    const stageExpEl = document.getElementById('stage-explanation');
+    const techTermsEl = document.getElementById('tech-terms-box');
+
+    STAGES.forEach((st, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'stage-pill';
+      btn.textContent = String(st.id);
+      btn.title = st.title;
+      btn.addEventListener('click', () => {
+        state.manualIonOverride = false;
+        setStage(idx);
+      });
+      stagePillsEl.appendChild(btn);
+    });
+
+    function setStage(idx) {
+      state.stageIndex = Math.max(0, Math.min(STAGES.length - 1, idx));
+      state.stageElapsed = 0;
+      updateStageUI();
+    }
+
+    function updateStageUI() {
+      const st = STAGES[state.stageIndex];
+      stageCounterEl.textContent = `Stage ${st.id} / ${STAGES.length}`;
+      progressFillEl.style.width = `${(st.id / STAGES.length) * 100}%`;
+      stageTitleEl.textContent = st.title;
+      stageExpEl.textContent = state.hinglishMode ? st.hinglish : st.english;
+      techTermsEl.textContent = st.terms;
+
+      Array.from(stagePillsEl.children).forEach((pill, i) => {
+        pill.classList.toggle('current', i === state.stageIndex);
+        pill.classList.toggle('done', i < state.stageIndex);
+      });
+
+      if (!state.manualIonOverride) {
+        const excitedPct = st.pop.n2 + st.pop.n3;
+        document.getElementById('ion-slider').value = excitedPct;
+        document.getElementById('ion-slider-val').textContent = `${excitedPct}%`;
+        document.getElementById('slider-mode-badge').textContent = 'Stage Auto';
+      }
+    }
+
+    function getCurrentPopulation() {
+      if (state.manualIonOverride) {
+        const pct = state.manualIonPct;
+        const n3 = Math.round(pct * 0.14);
+        const n2 = pct - n3;
+        const n1 = Math.max(0, 100 - n2 - n3);
+        return { n1, n2, n3 };
+      }
+      return STAGES[state.stageIndex].pop;
+    }
+
+    function updatePopulationUI(pop) {
+      document.getElementById('pop-n3-bar').style.width = `${pop.n3}%`;
+      document.getElementById('pop-n2-bar').style.width = `${pop.n2}%`;
+      document.getElementById('pop-n1-bar').style.width = `${pop.n1}%`;
+
+      document.getElementById('pop-n3-val').textContent = `${pop.n3}%`;
+      document.getElementById('pop-n2-val').textContent = `${pop.n2}%`;
+      document.getElementById('pop-n1-val').textContent = `${pop.n1}%`;
+
+      const badge = document.getElementById('inversion-badge');
+      if (pop.n2 > pop.n1) {
+        badge.className = 'inversion-status achieved';
+        badge.textContent = `✅ POPULATION INVERSION ACHIEVED: N₂ (${pop.n2}%) > N₁ (${pop.n1}%)`;
+      } else {
+        badge.className = 'inversion-status';
+        badge.textContent = `Normal State: N₁ (${pop.n1}%) ≥ N₂ (${pop.n2}%) — Inversion Not Reached`;
+      }
+    }
+
+    // Controls Listeners
+    document.getElementById('play-pause-btn').addEventListener('click', (e) => {
+      state.isPlaying = !state.isPlaying;
+      e.currentTarget.textContent = state.isPlaying ? '⏸️ Pause' : '▶️ Play';
+    });
+
+    document.getElementById('prev-stage-btn').addEventListener('click', () => {
+      state.manualIonOverride = false;
+      setStage(state.stageIndex - 1);
+    });
+
+    document.getElementById('next-stage-btn').addEventListener('click', () => {
+      state.manualIonOverride = false;
+      setStage(state.stageIndex + 1);
+    });
+
+    document.getElementById('replay-btn').addEventListener('click', () => {
+      state.manualIonOverride = false;
+      state.isPlaying = true;
+      document.getElementById('play-pause-btn').textContent = '⏸️ Pause';
+      setStage(0);
+    });
+
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      state.manualIonOverride = false;
+      state.slowMotion = false;
+      state.speedMultiplier = 1.0;
+      document.getElementById('speed-slider').value = '1';
+      document.getElementById('speed-val').textContent = '1.0x';
+      document.getElementById('slow-mo-btn').classList.remove('active');
+      document.getElementById('slow-mo-btn').textContent = '🐢 Slow Motion: OFF';
+      switchViewMode('lab');
+      setCameraPreset('overview');
+      setStage(0);
+    });
+
+    document.getElementById('slow-mo-btn').addEventListener('click', (e) => {
+      state.slowMotion = !state.slowMotion;
+      e.currentTarget.classList.toggle('active', state.slowMotion);
+      e.currentTarget.textContent = state.slowMotion ? '🐢 Slow Motion: ON (0.35x)' : '🐢 Slow Motion: OFF';
+    });
+
+    document.getElementById('speed-slider').addEventListener('input', (e) => {
+      state.speedMultiplier = parseFloat(e.target.value);
+      document.getElementById('speed-val').textContent = `${state.speedMultiplier.toFixed(2).replace(/\.00$/, '.0')}x`;
+    });
+
+    document.getElementById('ion-slider').addEventListener('input', (e) => {
+      state.manualIonOverride = true;
+      state.manualIonPct = parseInt(e.target.value, 10);
+      document.getElementById('ion-slider-val').textContent = `${state.manualIonPct}%`;
+      document.getElementById('slider-mode-badge').textContent = 'Manual Slider';
+    });
+
+    // Toggles
+    document.getElementById('toggle-labels-btn').addEventListener('click', (e) => {
+      state.showLabels = !state.showLabels;
+      labelsLayer.style.display = state.showLabels && state.viewMode === 'lab' ? 'block' : 'none';
+      e.currentTarget.classList.toggle('active', state.showLabels);
+      e.currentTarget.textContent = state.showLabels ? '🏷️ Labels: ON' : '🏷️ Labels: OFF';
+    });
+
+    document.getElementById('toggle-energy-btn').addEventListener('click', (e) => {
+      state.showEnergy = !state.showEnergy;
+      document.getElementById('energy-panel').style.display = state.showEnergy ? 'block' : 'none';
+      e.currentTarget.classList.toggle('active', state.showEnergy);
+      e.currentTarget.textContent = state.showEnergy ? '⚡ Energy Levels: ON' : '⚡ Energy Levels: OFF';
+    });
+
+    document.getElementById('toggle-pop-btn').addEventListener('click', (e) => {
+      state.showPop = !state.showPop;
+      document.getElementById('pop-panel').style.display = state.showPop ? 'block' : 'none';
+      e.currentTarget.classList.toggle('active', state.showPop);
+      e.currentTarget.textContent = state.showPop ? '📊 Pop. Inversion: ON' : '📊 Pop. Inversion: OFF';
+    });
+
+    document.getElementById('lang-toggle-btn').addEventListener('click', (e) => {
+      state.hinglishMode = !state.hinglishMode;
+      e.currentTarget.classList.toggle('active', state.hinglishMode);
+      e.currentTarget.textContent = state.hinglishMode ? '🗣️ Hinglish Mode' : '🗣️ English Mode';
+      updateStageUI();
+    });
+
+    // View Modes & Camera Helpers
+    function switchViewMode(mode) {
+      state.viewMode = mode;
+      labGroup.visible = mode === 'lab';
+      crystalGroup.visible = mode === 'crystal';
+      labelsLayer.style.display = state.showLabels && mode === 'lab' ? 'block' : 'none';
+      document.getElementById('mode-lab-btn').classList.toggle('active', mode === 'lab');
+      document.getElementById('mode-crystal-btn').classList.toggle('active', mode === 'crystal');
+      setCameraPreset(mode === 'crystal' ? 'crystal' : 'overview');
+    }
+
+    function setCameraPreset(preset) {
+      if (!camera || !controls) return;
+      if (preset === 'overview') {
+        camera.position.set(0.8, 3.8, 8.6);
+        controls.target.set(0.3, 1.2, 0);
+      } else if (preset === 'resonator') {
+        camera.position.set(0.0, 2.1, 4.6);
+        controls.target.set(0.0, 1.45, 0);
+      } else if (preset === 'crystal') {
+        camera.position.set(3.4, 2.8, 4.2);
+        controls.target.set(0, 1.65, 0);
+      }
+      controls.update();
+    }
+
+    document.getElementById('mode-lab-btn').addEventListener('click', () => switchViewMode('lab'));
+    document.getElementById('mode-crystal-btn').addEventListener('click', () => switchViewMode('crystal'));
+    document.getElementById('cam-overview-btn').addEventListener('click', () => {
+      if (state.viewMode !== 'lab') switchViewMode('lab');
+      setCameraPreset('overview');
+    });
+    document.getElementById('cam-resonator-btn').addEventListener('click', () => {
+      if (state.viewMode !== 'lab') switchViewMode('lab');
+      setCameraPreset('resonator');
+    });
+    document.getElementById('zoom-in-btn').addEventListener('click', () => {
+      camera.position.lerp(controls.target, 0.18);
+      controls.update();
+    });
+    document.getElementById('zoom-out-btn').addEventListener('click', () => {
+      const dir = camera.position.clone().sub(controls.target).multiplyScalar(0.22);
+      camera.position.add(dir);
+      controls.update();
+    });
+    document.getElementById('auto-rotate-btn').addEventListener('click', (e) => {
+      state.autoRotate = !state.autoRotate;
+      controls.autoRotate = state.autoRotate;
+      controls.autoRotateSpeed = 1.4;
+      e.currentTarget.classList.toggle('active', state.autoRotate);
+    });
+
+    // =========================================================
+    // 6. POST-SIMULATION QUIZ
+    // =========================================================
+    const QUIZ_QUESTIONS = [
+      {
+        q: "1. Ruby laser kis prakar ka laser system hai aur isme active medium kya hota hai?",
+        opts: [
+          "Four-level system; Neodymium in YAG",
+          "Three-level system; Cr³⁺ ions in Al₂O₃ host crystal",
+          "Two-level system; He-Ne gas mixture",
+          "Four-level system; CO₂ gas"
+        ],
+        ans: 1,
+        exp: "Ruby laser ek Three-Level (E₁, E₂, E₃) solid-state laser hai jisme Al₂O₃ host mein ~0.005% Cr³⁺ active ions hote hain."
+      },
+      {
+        q: "2. Ruby laser se nikalne wali red laser beam ki wavelength kya hoti hai?",
+        opts: [
+          "5320 Å (532.0 nm)",
+          "6328 Å (632.8 nm)",
+          "6943 Å (694.3 nm)",
+          "10640 Å (1064 nm)"
+        ],
+        ans: 2,
+        exp: "Metastable state E₂ se ground state E₁ mein stimulated emission ke dauran 6943 Å (694.3 nm) deep-red light nikalti hai."
+      },
+      {
+        q: "3. E₃ se E₂ ke beech transition kaisa hota hai aur cooling kyun zaroori hoti hai?",
+        opts: [
+          "Radiative transition; blue laser nikalta hai",
+          "Non-radiative transition; energy crystal lattice mein heat (phonons) ban jaati hai",
+          "Stimulated emission; mirror heat karta hai",
+          "Koi energy loss nahi hota"
+        ],
+        ans: 1,
+        exp: "E₃ → E₂ non-radiative decay hota hai jisse lattice heat hota hai, isliye cooling arrangement zaroori hota hai."
+      },
+      {
+        q: "4. Population Inversion (N₂ > N₁) achieve karne mein E₂ (Metastable State) ka kya role hai?",
+        opts: [
+          "Iska lifetime bahut kam hota hai",
+          "Iska lifetime comparatively kaafi lamba hota hai jisse ions E₂ par accumulate ho jaate hain",
+          "Yeh light ko block karta hai",
+          "Yeh Al₂O₃ ko pink banata hai"
+        ],
+        ans: 1,
+        exp: "E₂ metastable state ka lifetime E₃ se hazaaron guna lamba hota hai, jisse ions E₂ par jama hokar N₂ > N₁ banate hain."
+      },
+      {
+        q: "5. Optical Resonator mein laser output kis mirror se bahar aata hai?",
+        opts: [
+          "100% Fully Silvered Mirror",
+          "Helical Xenon Flash Lamp",
+          "Partially Silvered Mirror (Output Coupler)",
+          "Cooling Jacket"
+        ],
+        ans: 2,
+        exp: "100% mirror light ko poori tarah reflect karta hai, jabki partially silvered mirror amplified coherent laser beam ko bahar nikalne deta hai."
+      }
+    ];
+
+    const quizModal = document.getElementById('quiz-modal');
+    const quizBody = document.getElementById('quiz-body');
+    const quizScoreBox = document.getElementById('quiz-score-box');
+    let quizAnswers = {};
+
+    function renderQuiz() {
+      quizAnswers = {};
+      quizScoreBox.textContent = "Har sawal ka sahi option chuniye (Instant Hinglish Explanation milega):";
+      quizBody.innerHTML = '';
+
+      QUIZ_QUESTIONS.forEach((item, qIdx) => {
+        const qDiv = document.createElement('div');
+        qDiv.className = 'quiz-q';
+        const h4 = document.createElement('h4');
+        h4.textContent = item.q;
+        qDiv.appendChild(h4);
+
+        const fb = document.createElement('div');
+        fb.className = 'quiz-feedback';
+
+        item.opts.forEach((optText, oIdx) => {
+          const b = document.createElement('button');
+          b.className = 'quiz-opt';
+          b.textContent = optText;
+          b.addEventListener('click', () => {
+            if (quizAnswers[qIdx] !== undefined) return;
+            quizAnswers[qIdx] = oIdx;
+            const allBtns = qDiv.querySelectorAll('.quiz-opt');
+            allBtns.forEach((btn, idx) => {
+              if (idx === item.ans) btn.classList.add('correct');
+              else if (idx === oIdx) btn.classList.add('wrong');
+            });
+            fb.textContent = (oIdx === item.ans ? '✅ Sahi Jawaab! ' : '❌ Galat. ') + item.exp;
+
+            const answered = Object.keys(quizAnswers).length;
+            const score = Object.entries(quizAnswers).filter(([qi, oi]) => QUIZ_QUESTIONS[qi].ans === oi).length;
+            quizScoreBox.textContent = `Score: ${score} / ${QUIZ_QUESTIONS.length} (Answered: ${answered}/${QUIZ_QUESTIONS.length})`;
+          });
+          qDiv.appendChild(b);
+        });
+        qDiv.appendChild(fb);
+        quizBody.appendChild(qDiv);
+      });
+    }
+
+    document.getElementById('open-quiz-btn').addEventListener('click', () => {
+      renderQuiz();
+      quizModal.classList.add('open');
+    });
+    document.getElementById('close-quiz-btn').addEventListener('click', () => {
+      quizModal.classList.remove('open');
+    });
+
+    // =========================================================
+    // 7. MAIN ANIMATION LOOP
+    // =========================================================
+    let lastTime = performance.now();
+
+    function updateLabels3D() {
+      if (!state.showLabels || state.viewMode !== 'lab') return;
+      const w = viewportWrap.clientWidth;
+      const h = viewportWrap.clientHeight;
+      const tempV = new THREE.Vector3();
+
+      labelAnchors.forEach(({ obj, offset, el }) => {
+        obj.getWorldPosition(tempV);
+        tempV.add(offset);
+        tempV.project(camera);
+        if (tempV.z > 1 || tempV.z < -1) {
+          el.style.display = 'none';
+        } else {
+          el.style.display = 'block';
+          el.style.left = `${(tempV.x * 0.5 + 0.5) * w}px`;
+          el.style.top = `${(-tempV.y * 0.5 + 0.5) * h}px`;
+        }
+      });
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+
+      const speedFactor = state.speedMultiplier * (state.slowMotion ? 0.35 : 1.0);
+      const dt = rawDt * speedFactor;
+      animClock += dt;
+
+      // Auto-advance stages if playing
+      if (state.isPlaying && !state.manualIonOverride) {
+        state.stageElapsed += dt;
+        const curStage = STAGES[state.stageIndex];
+        if (state.stageElapsed >= curStage.duration) {
+          if (state.stageIndex < STAGES.length - 1) {
+            setStage(state.stageIndex + 1);
+          } else {
+            // Loop cleanly or pause at Stage 8
+            setStage(0);
+          }
+        }
+      }
+
+      const stageNum = STAGES[state.stageIndex].id;
+      const pop = getCurrentPopulation();
+      updatePopulationUI(pop);
+
+      if (state.showEnergy) {
+        drawEnergyDiagram(stageNum, pop);
+      }
+
+      // 3D Scene Animations
+      if (renderer && scene && camera) {
+        // 1. Flash Lamp Pulse (Stage 1 & 2, or mild glow when slider > 20%)
+        const flashIntensity = (stageNum === 1 || stageNum === 2)
+          ? (0.9 + 0.65 * Math.sin(animClock * 9))
+          : (state.manualIonOverride && state.manualIonPct > 25 ? 0.45 : 0.12);
+        flashTubeMat.emissiveIntensity = flashIntensity;
+        flashLight.intensity = flashIntensity * 2.4;
+        powerLedMat.color.setHex(stageNum <= 2 ? 0x38bdf8 : 0x34d399);
+
+        // 2. Pump Photons radially inward (Stage 1 & 2)
+        const showPump = stageNum === 1 || stageNum === 2;
+        pumpPhotons.forEach(p => {
+          p.mesh.material.opacity = showPump ? 0.9 : 0;
+          if (showPump) {
+            p.progress = (p.progress + dt * 1.15) % 1;
+            const r = 0.62 * (1 - p.progress * 0.72);
+            p.mesh.position.set(p.x, 1.45 + Math.cos(p.angle) * r, Math.sin(p.angle) * r);
+          }
+        });
+
+        // 3. Cr3+ Ions color inside Ruby Rod based on population distribution
+        const fracN3 = pop.n3 / 100;
+        const fracN2 = pop.n2 / 100;
+        const countN3 = Math.round(fracN3 * rodIons.length);
+        const countN2 = Math.round(fracN2 * rodIons.length);
+
+        rodIons.forEach((ion, idx) => {
+          if (idx < countN3) {
+            ion.mesh.material.color.setHex(0x38bdf8); // E3 Excited
+          } else if (idx < countN3 + countN2) {
+            ion.mesh.material.color.setHex(0xfbbf24); // E2 Metastable
+          } else {
+            ion.mesh.material.color.setHex(0x818cf8); // E1 Ground
+          }
+          const vib = stageNum === 3 ? 0.025 : 0.008;
+          ion.mesh.position.y = ion.basePos.y + Math.sin(animClock * 6 + ion.phase) * vib;
+        });
+
+        // Ruby Rod emissive glow scales with excited population / lasing
+        rubyRodMat.emissiveIntensity = 0.25 + (fracN2 * 0.9) + (stageNum >= 7 ? 0.45 : 0);
+
+        // 4. Coolant droplets flowing through pipes (stronger during Stage 3 heat transfer)
+        const coolSpeed = stageNum === 3 ? 0.75 : 0.35;
+        coolantParticles.forEach(cp => {
+          cp.t = (cp.t + dt * coolSpeed) % 1;
+          cp.mesh.position.copy(cp.curve.getPointAt(cp.t));
+        });
+
+        // 5. Cavity Stimulated Photons (Stage 6, 7, 8)
+        const showCav = stageNum >= 6;
+        cavityPhotons.forEach(cp => {
+          cp.mesh.material.opacity = showCav ? 0.95 : 0;
+          if (showCav) {
+            cp.x += cp.dir * cp.speed * dt;
+            if (cp.x > 2.45) cp.dir = -1;
+            if (cp.x < -2.45) cp.dir = 1;
+            cp.mesh.position.set(cp.x, 1.45 + cp.yOff, cp.zOff);
+          }
+        });
+
+        // 6. Amplified Resonator Beam & Output Laser Beam (Stage 7 & 8)
+        const innerAlpha = stageNum === 7 ? (0.45 + 0.2 * Math.sin(animClock * 10)) : (stageNum === 8 ? 0.78 : 0);
+        const outerAlpha = stageNum === 8 ? (0.82 + 0.15 * Math.sin(animClock * 12)) : 0;
+        beamInnerMat.opacity = innerAlpha;
+        beamOuterMat.opacity = outerAlpha;
+        targetGlowMat.opacity = outerAlpha;
+
+        // 7. Crystal Micro-View subtle pulse on Cr3+ dopant ions
+        if (crystalGroup.visible) {
+          latticeCrIons.forEach((cr, i) => {
+            const s = 1 + 0.08 * Math.sin(animClock * 3 + i);
+            cr.scale.set(s, s, s);
+          });
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+        updateLabels3D();
+      }
+    }
+
+    // Boot Application
+    const ok = initThree();
+    updateStageUI();
+    updatePopulationUI(getCurrentPopulation());
+    if (ok) {
+      requestAnimationFrame(animate);
+    }
+  </script>
+</body>
+</html>
